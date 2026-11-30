@@ -247,3 +247,8 @@ Session.vim
 **/.vscode/*
 
 **/.ionide/*
+
+### User files ###
+**/.env
+**/.session
+
