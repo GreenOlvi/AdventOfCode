@@ -1,4 +1,4 @@
-namespace AOC2025Tests.Puzzles;
+namespace AOC2026Tests.Puzzles;
 
 public class ${DAY}Test
 {

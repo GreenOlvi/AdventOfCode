@@ -1,4 +1,4 @@
-namespace AOC2025.Puzzles;
+namespace AOC2026.Puzzles;
 
 public class $DAY : CustomBaseProblem<long>
 {
