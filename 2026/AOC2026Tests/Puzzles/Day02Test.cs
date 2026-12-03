@@ -2,10 +2,6 @@ namespace AOC2026Tests.Puzzles;
 
 public class Day02Test
 {
-    private static readonly string _testInput1 = """
-obbvb
-""";
-
     [Test]
     [TestCase("obbvb", 16)]
     [TestCase("roygbv", 11)]
