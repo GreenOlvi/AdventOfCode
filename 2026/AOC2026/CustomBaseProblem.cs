@@ -4,7 +4,7 @@ public abstract class CustomBaseProblem<U> : CustomBaseProblem<U, U> { }
 
 public abstract class CustomBaseProblem<U, V> : BaseProblem
 {
-    protected IEnumerable<string> ReadLinesFromFile() => File.ReadLines(InputFilePath);
+    protected IEnumerable<string> ReadLinesFromFile() => File.ReadLines(InputFilePath).Select(l => l.Trim());
 
     protected override string ClassPrefix => "Day";
 
