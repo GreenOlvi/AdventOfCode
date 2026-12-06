@@ -236,6 +236,9 @@ public static class HashGridExtensions
     public static string Draw<T>(this IHashGrid2<T> grid, Func<T, char> tileToChar) where T : struct =>
         grid.Draw(tileToChar, grid.TopLeft - Point2.One, grid.BottomRight + Point2.One);
 
+    public static string Draw<T>(this IHashGrid2<T> grid, Func<T, string> tileToChar) where T : struct =>
+        grid.Draw(tileToChar, grid.TopLeft - Point2.One, grid.BottomRight + Point2.One);
+
     public static string Draw<T>(this IHashGrid2<T> grid, IDictionary<T, char> tileToChar, Point2 topLeft, Point2 bottomRight) where T : struct =>
         Draw(grid, t => tileToChar[t], topLeft, bottomRight);
 

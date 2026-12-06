@@ -8,6 +8,10 @@ public static class Utils
     public static int ToInt(this string value) => int.Parse(value);
     public static long ToLong(this string value) => long.Parse(value);
 
+    public static IEnumerable<T> SplitAndParse<T>(this string line, char[] separator, IFormatProvider? formatProvider = null) where T : IParsable<T> =>
+        line.Split(separator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => T.Parse(s, formatProvider));
+
     public static IEnumerable<T> SplitAndParse<T>(this string line, string separator, IFormatProvider? formatProvider = null) where T : IParsable<T> =>
         line.Split(separator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(s => T.Parse(s, formatProvider));
