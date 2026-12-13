@@ -20,6 +20,7 @@ public readonly record struct Point2
     public static Point2 operator -(Point2 a, Point2 b) => a.Subtract(b);
     public static Point2 operator *(Point2 a, int b) => new(a.X * b, a.Y * b);
     public static Point2 operator *(Point2 a, long b) => new(a.X * b, a.Y * b);
+    public static Point2 operator *(Point2 a, double b) => new((long)(a.X * b), (long)(a.Y * b));
 
     public Point2 Move(Direction direction) =>
         direction switch
