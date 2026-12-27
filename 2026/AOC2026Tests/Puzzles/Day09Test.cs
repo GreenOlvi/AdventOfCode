@@ -34,7 +34,7 @@ L...#...-.
 
     [Test]
     [TestCaseSource(nameof(_testInputs))]
-    public void Solve1Test(string input, long expected1)
+    public void Solve1Test(string input, long expected1, long expected2)
     {
         var day = new Day09(input.Split("\n", StringSplitOptions.TrimEntries));
         _ = day.Solve1().Should().Be(expected1);

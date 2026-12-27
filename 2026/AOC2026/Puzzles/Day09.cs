@@ -107,14 +107,7 @@ public class Day09 : CustomBaseProblem<long>
             var changed = false;
             foreach (var e in empty)
             {
-                ConnectionType[] neighbours = [
-                    FindConnection(grid[e + Point2.Up], Direction.Down),
-                    FindConnection(grid[e + Point2.Right], Direction.Left),
-                    FindConnection(grid[e + Point2.Down], Direction.Up),
-                    FindConnection(grid[e + Point2.Left], Direction.Right),
-                ];
-
-                var id = ToConnectionId(neighbours);
+                var id = GetConnectionId(grid, e);
                 var t = ConnectionsFinder[id];
 
                 // Console.WriteLine($"Position={e}, id={id}, t={t}");
@@ -135,8 +128,335 @@ public class Day09 : CustomBaseProblem<long>
         }
     }
 
+    private static readonly Direction[] Directions = [Direction.Up, Direction.Right, Direction.Down, Direction.Left];
+
     private static void FillGridMore(HashGrid<Tile> grid)
     {
+        var (groups, highestId) = FindGroups(grid);
+        Console.WriteLine(groups.Draw(static g => $"{g,3} "));
+        var connectedGroups = Enumerable.Range(1, highestId)
+            .Select(static i => (i, new HashSet<int>() { i }))
+            .ToDictionary();
+
+        var empty = grid.Where(static t => t.Tile == Tile.Empty)
+            .Select(static t => t.Position)
+            .ToHashSet();
+
+        while (true)
+        {
+            var changed = false;
+            foreach (var e in empty)
+            {
+                var id = GetConnectionId(grid, e);
+
+                var t = ConnectionsFinder[id];
+                if (t.HasValue)
+                {
+                    grid[e] = t.Value;
+                    ConnectGroups(grid, groups, connectedGroups, e);
+                    changed = true;
+                    empty.Remove(e);
+                    continue;
+                }
+
+                var group = groups[e];
+
+                if (grid[e] == Tile.Empty && group == 0)
+                {
+                    var neighbours = GetNeighbourConnections(grid, e);
+                    Console.WriteLine($"Position={e}, id={id}, n=[{string.Join(", ", neighbours)}]");
+                    var conn = neighbours.Count(static n => n == ConnectionType.Connect);
+                    if (conn == 1)
+                    {
+                        var i = neighbours.IndexOf(ConnectionType.Connect);
+                        var otherPos = e.Move(Directions[i]);
+                        var otherGroup = groups[otherPos];
+                        groups[e] = otherGroup;
+                        changed = true;
+                        Console.WriteLine($"\nMoved empty {e} to group {otherGroup} from {otherPos}, tile={grid[otherPos]}");
+
+                        if (otherGroup == 0)
+                        {
+                            grid.Print(TileToColorChar);
+                            throw new InvalidOperationException("Group 0 on connection");
+                        }
+                    }
+                    continue;
+                }
+
+                var connectionOptions = new List<Direction>();
+                foreach (var d in Directions)
+                {
+                    var otherPos = e.Move(d);
+                    if (empty.Contains(otherPos) && !AreConnected(connectedGroups, groups[e], groups[otherPos]))
+                    {
+                        connectionOptions.Add(d);
+                    }
+                }
+
+                // if (e == new Point2(1, 4))
+                // {
+                //     Console.WriteLine($"{e}: group={group}, id={GetConnectionId(grid, e)}");
+                //     foreach (var d in Directions)
+                //     {
+                //         var otherPos = e.Move(d);
+                //         Console.WriteLine($"{d}: {otherPos}, empty={empty.Contains(otherPos)}, otherGroup={groups[otherPos]}, connected={AreConnected(connectedGroups, group, groups[otherPos])}");
+                //
+                //         //if (empty.Contains(otherPos) && !AreConnected(connectedGroups, groups[e], groups[otherPos]))
+                //         //{
+                //         //connectionOptions.Add(d);
+                //         //}
+                //     }
+                //     foreach (var g in connectedGroups.Keys.OrderBy(static k => k))
+                //     {
+                //         Console.WriteLine($"{g}: {string.Join(", ", connectedGroups[g].OrderBy(static i => i))}");
+                //     }
+                // }
+
+                // if (grid[e.Move(Direction.Up)] == Tile.Empty && groups[e.Move(Direction.Up)] != group)
+                // {
+                //     connectionOptions.Add(Direction.Up);
+                // }
+                // if (grid[e.Move(Direction.Right)] == Tile.Empty && groups[e.Move(Direction.Right)] != group)
+                // {
+                //     connectionOptions.Add(Direction.Right);
+                // }
+                // if (grid[e.Move(Direction.Down)] == Tile.Empty && groups[e.Move(Direction.Down)] != group)
+                // {
+                //     connectionOptions.Add(Direction.Down);
+                // }
+                // if (grid[e.Move(Direction.Left)] == Tile.Empty && groups[e.Move(Direction.Left)] != group)
+                // {
+                //     connectionOptions.Add(Direction.Left);
+                // }
+
+                if (connectionOptions.Count == 1)
+                {
+                    var connectTo = connectionOptions[0];
+                    var otherPos = e.Move(connectTo);
+                    // Console.WriteLine($"\tConnecting {e} to: {otherPos}");
+                    var newId = AddConnection(id, connectTo);
+                    // Console.WriteLine($"NewId={newId}; Tile={ConnectionsFinder[newId]}");
+                    var newTile = ConnectionsFinder[newId];
+                    if (newTile.HasValue)
+                    {
+                        grid[e] = newTile.Value;
+                        empty.Remove(e);
+                        changed = true;
+                    }
+
+                    var otherId = GetConnectionId(grid, otherPos);
+                    var otherNewId = AddConnection(otherId, connectTo.Opposite());
+                    // Console.WriteLine($"OtherNewId={otherNewId}; OtherTile={ConnectionsFinder[otherNewId]}");
+                    var otherNewTile = ConnectionsFinder[otherNewId];
+                    if (otherNewTile.HasValue)
+                    {
+                        grid[otherPos] = otherNewTile.Value;
+                        empty.Remove(otherPos);
+                    }
+
+                    var otherGroup = groups[otherPos];
+                    if (otherGroup == 0)
+                    {
+                        Console.WriteLine($"Added {otherPos} to group {group}");
+                        groups[otherPos] = group;
+                    }
+                    else
+                    {
+                        ConnectGroups(connectedGroups, group, otherGroup);
+                    }
+                }
+                else
+                {
+                    Console.WriteLine($"Position={e}, id={id}, group={group}");
+                    Console.WriteLine($"\tConnectionOptions={string.Join(", ", connectionOptions)}");
+                }
+            }
+
+            if (!changed)
+            {
+                break;
+            }
+        }
+
+        Console.WriteLine($"Empty count={empty.Count}");
+        Console.WriteLine(groups.Draw(static g => $"{g,3} "));
+    }
+
+    private static bool AreConnected(Dictionary<int, HashSet<int>> connectedGroups, int a, int b) =>
+        a != 0 && b != 0 && connectedGroups[a].Contains(b);
+
+    private static void ConnectGroups(Dictionary<int, HashSet<int>> connectedGroups, int a, int b)
+    {
+        foreach (var gb in connectedGroups[b])
+        {
+            connectedGroups[a].Add(gb);
+        }
+        foreach (var ga in connectedGroups[a])
+        {
+            connectedGroups[b].Add(ga);
+        }
+    }
+
+    private static void ConnectGroups(HashGrid<Tile> grid, HashGrid<int> groups, Dictionary<int, HashSet<int>> connectedGroups, Point2 position)
+    {
+        var connGroups = new HashSet<int>();
+        if (groups[position] > 0)
+        {
+            connGroups.Add(groups[position]);
+        }
+
+        Console.WriteLine($"Connecting {position} to:");
+        var idx = 0;
+        var gs = new List<int>();
+        foreach (var n in GetNeighbourConnections(grid, position))
+        {
+            if (n == ConnectionType.Connect)
+            {
+                var d = idx switch
+                {
+                    0 => Direction.Up,
+                    2 => Direction.Down,
+                    3 => Direction.Left,
+                    1 => Direction.Right,
+                    _ => throw new InvalidOperationException(),
+                };
+
+                var dPos = position.Move(d);
+                var group = groups[dPos];
+                Console.WriteLine($"\t- {d}: {group}, tile: {grid[dPos]}");
+                if (group > 0)
+                {
+                    gs.Add(group);
+                }
+            }
+            idx++;
+        }
+
+        // var gs = GetNeighbourConnections(grid, position)
+        //     .Select(static (n, i) => (n, i))
+        //     .Where(static p => p.n == ConnectionType.Connect)
+        //     .Select(static p =>
+        //     {
+        //         return p.i switch
+        //         {
+        //             0 => Direction.Up,
+        //             2 => Direction.Down,
+        //             3 => Direction.Left,
+        //             1 => Direction.Right,
+        //             _ => throw new InvalidOperationException(),
+        //         };
+        //     })
+        //     .Select(d => groups[position.Move(d)])
+        //     .Where(g => g != 0);
+
+        foreach (var g in gs)
+        {
+            connGroups.Add(g);
+        }
+
+        if (connGroups.Count > 2)
+        {
+            throw new InvalidOperationException("Connecting more than 2 groups");
+        }
+
+        if (connGroups.Count == 0)
+        {
+            Console.WriteLine($"Trying to connect {position} (id={GetConnectionId(grid, position)}) to groups ({connGroups.Count}) with {grid[position]}");
+            return;
+        }
+
+        groups[position] = connGroups.First();
+
+        if (connGroups.Count == 2)
+        {
+            var a = connGroups.First();
+            var b = connGroups.Skip(1).First();
+            ConnectGroups(connectedGroups, a, b);
+        }
+    }
+
+    private static int GetConnectionId(HashGrid<Tile> grid, Point2 position) => ToConnectionId(GetNeighbourConnections(grid, position));
+
+    private static ConnectionType[] GetNeighbourConnections(HashGrid<Tile> grid, Point2 position)
+    {
+        var upN = grid[position + Point2.Up];
+        var rightN = grid[position + Point2.Right];
+        var downN = grid[position + Point2.Down];
+        var leftN = grid[position + Point2.Left];
+
+        ConnectionType[] neighbours = [
+            FindConnection(upN, Direction.Down),
+            FindConnection(rightN, Direction.Left),
+            FindConnection(downN, Direction.Up),
+            FindConnection(leftN, Direction.Right),
+        ];
+        return neighbours;
+    }
+
+    private static int AddConnection(int id, Direction connectTo)
+    {
+        var fromId = FromConnectionId(id);
+        var idx = connectTo switch
+        {
+            Direction.Up => 0,
+            Direction.Down => 2,
+            Direction.Left => 3,
+            Direction.Right => 1,
+            _ => throw new InvalidOperationException(),
+        };
+        fromId[idx] = ConnectionType.Connect;
+        return ToConnectionId(fromId);
+    }
+
+    private static readonly Dictionary<Tile, Point2[]> ConnectedNeighbours = new()
+    {
+        [Tile.Block] = [],
+        [Tile.Empty] = [],
+        [Tile.Horizontal] = [Point2.Left, Point2.Right],
+        [Tile.Vertical] = [Point2.Up, Point2.Down],
+        [Tile.CornerUpLeft] = [Point2.Up, Point2.Left],
+        [Tile.CornerUpRight] = [Point2.Up, Point2.Right],
+        [Tile.CornerDownLeft] = [Point2.Down, Point2.Left],
+        [Tile.CornerDownRight] = [Point2.Down, Point2.Right],
+    };
+
+    private static (HashGrid<int>, int) FindGroups(HashGrid<Tile> grid)
+    {
+        var groups = new HashGrid<int>();
+        var id = 0;
+        foreach (var t in grid.Where(static t => (t.Tile != Tile.Empty) && (t.Tile != Tile.Block)))
+        {
+            if (groups[t.Position] > 0)
+            {
+                continue;
+            }
+
+            id++;
+            groups[t.Position] = id;
+            var queue = new Queue<(Point2 Position, Tile Tile)>();
+            foreach (var c in ConnectedNeighbours[t.Tile])
+            {
+                var p = t.Position + c;
+                queue.Enqueue((p, grid[p]));
+            }
+
+            while (queue.TryDequeue(out var pair))
+            {
+                groups[pair.Position] = id;
+                foreach (var c in ConnectedNeighbours[pair.Tile])
+                {
+                    var p = pair.Position + c;
+                    if (groups[p] == 0)
+                    {
+                        queue.Enqueue((p, grid[p]));
+                    }
+                }
+            }
+
+        }
+
+        return (groups, id);
     }
 
     private static ConnectionType FindConnection(Tile tile, Direction connectDirection) => tile switch
@@ -201,7 +521,9 @@ public class Day09 : CustomBaseProblem<long>
     public override long Solve1()
     {
         var grid = _input.Clone();
+        // grid.Print(TileToColorChar);
         FillGrid(grid);
+        // grid.Print(TileToColorChar);
         return PrintCost(grid);
     }
 
@@ -209,11 +531,10 @@ public class Day09 : CustomBaseProblem<long>
     {
         var grid = _input.Clone();
         FillGrid(grid);
-        // grid.Print(TileToColorChar);
+        grid.Print(TileToColorChar);
         FillGridMore(grid);
-        // grid.Print(TileToColorChar);
-        // return PrintCost(grid);
-        return 0;
+        grid.Print(TileToColorChar);
+        return PrintCost(grid);
     }
 
     private static readonly Dictionary<int, Tile?> ConnectionsFinder = new()
